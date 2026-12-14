@@ -377,16 +377,17 @@ function occurs(t,d){
   return parse(d).getDay()===parse(t.date).getDay();
 }
 const isDone=(t,d)=>(t.doneDates||[]).includes(d);
-const person=id=>state.people.find(p=>p.id===id)||{id:'x',name:'Sem responsável',color:'#8A918C'};
+const person=id=>state.people.find(p=>p.id===id)||{id:'x',name:'A definir',color:'#8A918C'};
+const isUnassigned=t=>!t.who||!state.people.some(p=>p.id===t.who);
 const MK='casa-em-dia-eu';
 const getMe=()=>{try{return localStorage.getItem(MK)||'';}catch(e){return '';}};
 const setMe=id=>{try{id?localStorage.setItem(MK,id):localStorage.removeItem(MK);}catch(e){}};
 const meOf=()=>state.people.find(p=>p.id===getMe());
 const byName=id=>{const p=state.people.find(x=>x.id===id);return p?p.name:'alguém';};
-const initial=p=>(p.name.trim().charAt(0)||'?').toUpperCase();
+const initial=p=>p.id==='x'?'?':(p.name.trim().charAt(0)||'?').toUpperCase();
 const dayTasks=d=>state.tasks.filter(t=>occurs(t,d));
 function overdue(){const td=todayISO();return state.tasks.filter(t=>(t.repeat==='none'||!t.repeat)&&t.date<td&&!isDone(t,t.date));}
-const byWho=t=>(state.who==='all'||t.who===state.who)&&(state.cat==='all'||t.cat===state.cat);
+const byWho=t=>(state.who==='all'||(state.who==='none'?isUnassigned(t):t.who===state.who))&&(state.cat==='all'||t.cat===state.cat);
 function sortTasks(a,b){if(!!a.time!==!!b.time)return a.time?-1:1;return (a.time||'').localeCompare(b.time||'')||a.title.localeCompare(b.title);}
 function streak(){
   let n=0;const td=todayISO();
@@ -452,11 +453,12 @@ function shift(dir){
 }
 function renderPeople(){
   const box=$('#plist');box.textContent='';
-  const [ra,rb]=range();const cnt=id=>{let n=0;for(const d of eachDay(ra,rb))for(const t of dayTasks(d))if((id==='all'||t.who===id)&&!isDone(t,d))n++;return n;};
+  const [ra,rb]=range();const cnt=id=>{let n=0;for(const d of eachDay(ra,rb))for(const t of dayTasks(d))if((id==='all'||(id==='none'?isUnassigned(t):t.who===id))&&!isDone(t,d))n++;return n;};
   const mk=(id,name,color,av)=>h('button',{class:'pbtn','aria-pressed':state.who===id,onclick:()=>{state.who=id;render();}},
     h('span',{class:'av'+(id==='all'?' all':''),style:id==='all'?'':'background:'+color},av),name,h('span',{class:'n'},cnt(id)));
   box.append(mk('all','Todos','','·'));
   for(const p of state.people)box.append(mk(p.id,p.name,colorOf(p),initial(p)));
+  if(state.who==='none'||state.tasks.some(isUnassigned))box.append(mk('none','A definir','#8A918C','?'));
 }
 function doneText(i){
   const dt=new Date(i.at),same=iso(dt)===todayISO();
@@ -631,7 +633,7 @@ function openRoutines(){
   let who=me?me.id:state.people[0].id;
   const date=h('input',{class:'input',id:'rt-date',type:'date',value:state.sel});
   const segWho=h('div',{class:'seg',role:'group','aria-label':'Responsável pelas tarefas do modelo'});
-  const paintWho=()=>{segWho.textContent='';state.people.forEach(p=>segWho.append(h('button',{type:'button','aria-pressed':who===p.id,onclick:()=>{who=p.id;paintWho();}},p.name)));};
+  const paintWho=()=>{segWho.textContent='';state.people.forEach(p=>segWho.append(h('button',{type:'button','aria-pressed':who===p.id,onclick:()=>{who=p.id;paintWho();}},p.name)));segWho.append(h('button',{type:'button','aria-pressed':!who,onclick:()=>{who='';paintWho();}},'A definir'));};
   paintWho();
   const cands=copyCandidates(),ws=weekStart(state.sel);
   const copyBtn=h('button',{class:'btn',type:'button',disabled:!cands.length,style:cands.length?'':'opacity:.45',onclick:()=>{
@@ -752,7 +754,7 @@ function openTask(t){
   const cat=h('select',{class:'input',id:'f-cat'},Object.entries(CATS).map(([k,v])=>h('option',{value:k,selected:k===m.cat},v)));
   const segWho=h('div',{class:'seg',role:'group','aria-label':'Responsável'});
   const segRep=h('div',{class:'seg',role:'group','aria-label':'Repetir'});
-  const paintWho=()=>{segWho.textContent='';state.people.forEach(p=>segWho.append(h('button',{type:'button','aria-pressed':m.who===p.id,onclick:()=>{m.who=p.id;paintWho();}},p.name)));};
+  const paintWho=()=>{segWho.textContent='';state.people.forEach(p=>segWho.append(h('button',{type:'button','aria-pressed':m.who===p.id,onclick:()=>{m.who=p.id;paintWho();}},p.name)));segWho.append(h('button',{type:'button','aria-pressed':!m.who,onclick:()=>{m.who='';paintWho();}},'A definir'));};
   const paintRep=()=>{segRep.textContent='';[['none','Não repete'],['daily','Todo dia'],['weekly','Toda semana'],['monthly','Todo mês']].forEach(([k,l])=>segRep.append(h('button',{type:'button','aria-pressed':m.repeat===k,onclick:()=>{m.repeat=k;paintRep();}},l)));};
   const hint=h('p',{style:'margin:0;font-size:13px;color:var(--accent);font-weight:600',hidden:true});
   let touched=edit;
@@ -807,7 +809,7 @@ function openTask(t){
       saveTask({id:uid(),title:q.title.charAt(0).toUpperCase()+q.title.slice(1),who:m.who,date:d,time:q.time,cat:c,repeat:q.repeat!=='none'?q.repeat:m.repeat,doneDates:[],by:getMe()||undefined,at:Date.now(),note:'',items:[],itemsDone:{}});
     });
     state.sel=base;closeSheet();render();
-    toast(lines.length+(lines.length===1?' tarefa adicionada':' tarefas adicionadas')+' para '+byName(m.who)+'.');
+    toast(lines.length+(lines.length===1?' tarefa adicionada':' tarefas adicionadas')+(m.who?' para '+byName(m.who):' sem responsável definido')+'.');
   };
   saveBtn.addEventListener('click',()=>multi?saveMulti():save());
   const save=()=>{
