@@ -172,7 +172,7 @@ h1,h2,h3{font-family:var(--display);font-weight:500;margin:0;text-wrap:balance}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{border:1px solid var(--line);background:transparent;border-radius:99px;padding:7px 14px;font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
-.seg button[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
 .actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end;margin-top:4px}
 .actions .grow{margin-right:auto}
 .prow{display:flex;gap:10px;align-items:center}
@@ -260,6 +260,7 @@ function h(tag,props,...kids){
     if(k==='class')e.className=v;
     else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);
     else if(k==='style')e.style.cssText=v;
+    else if(typeof v==='boolean'&&k.startsWith('aria-'))e.setAttribute(k,String(v));
     else if(v===true)e.setAttribute(k,'');
     else if(v!==false&&v!=null)e.setAttribute(k,v);
   }
@@ -462,10 +463,19 @@ function renderStats(){
 }
 function renderMe(){const m=meOf(),b=$('#meBtn');b.textContent=m?'Você é '+m.name+' · trocar':'Dizer quem você é';}
 function openMe(){
-  const box=h('div',{class:'seg'});
-  state.people.forEach(p=>box.append(h('button',{type:'button','aria-pressed':getMe()===p.id,onclick:()=>{setMe(p.id);closeSheet();render();toast('Pronto, '+p.name+'.');}},p.name)));
-  openSheet([h('h2',null,'Quem é você?'),h('p',{style:'margin:0;color:var(--ink2);font-size:14px'},'As tarefas que você criar vão mostrar o seu nome. Isso fica guardado neste aparelho.'),box,
-    h('div',{class:'actions'},h('button',{class:'btn ghost',type:'button',onclick:closeSheet},'Agora não'))]);
+  let pick=getMe();
+  const box=h('div',{class:'seg',role:'group','aria-label':'Quem é você'});
+  const note=h('p',{style:'margin:0;font-weight:600;min-height:1.5em'});
+  const ok=h('button',{class:'btn',type:'button',onclick:()=>{if(!pick)return;setMe(pick);closeSheet();render();toast('Pronto, '+byName(pick)+'.');}},'Confirmar');
+  const paint=()=>{
+    box.textContent='';
+    state.people.forEach(p=>box.append(h('button',{type:'button','aria-pressed':pick===p.id,onclick:()=>{pick=p.id;paint();}},pick===p.id?'✓ '+p.name:p.name)));
+    note.textContent=pick?'Você escolheu: '+byName(pick):'Toque no seu nome.';
+    ok.disabled=!pick;ok.style.opacity=pick?'1':'.45';
+  };
+  paint();
+  openSheet([h('h2',null,'Quem é você?'),h('p',{style:'margin:0;color:var(--ink2);font-size:14px'},'As tarefas que você criar vão mostrar o seu nome. Isso fica guardado neste aparelho.'),box,note,
+    h('div',{class:'actions'},h('button',{class:'btn ghost',type:'button',onclick:closeSheet},'Agora não'),ok)]);
 }
 function maybeAskMe(){setTimeout(()=>{if(!meOf()&&!overlay.classList.contains('open'))openMe();},900);}
 function render(){renderMe();renderHero();renderViews();renderStrip();renderPeople();renderList();renderStats();}
@@ -606,7 +616,7 @@ async function initCloud(){
     const [A,Fm]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-firestore.js')]);
     F=Fm;fs=F.getFirestore(A.initializeApp(cfg));
     const c=getCode();if(okCode(c))start(c);else gate();
-  }catch(e){login.hidden=true;toast('Sem conexão com a nuvem. Usando só este aparelho.');}
+  }catch(e){login.hidden=true;toast('Sem conexão com a nuvem. Usando só este aparelho.');maybeAskMe();}
 }
 loadLocal();render();initCloud();
 if(!(window.FIREBASE_CONFIG&&window.FIREBASE_CONFIG.apiKey))maybeAskMe();
