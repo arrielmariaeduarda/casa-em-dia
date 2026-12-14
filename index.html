@@ -738,7 +738,7 @@ function loadExamples(){
 }
 
 const overlay=$('#overlay'),sheet=$('#sheet');let lastFocus=null;
-function openSheet(nodes){lastFocus=document.activeElement;sheet.textContent='';sheet.append(...nodes);overlay.classList.add('open');const f=sheet.querySelector('input,button');if(f)setTimeout(()=>f.focus(),30);}
+function openSheet(nodes){lastFocus=document.activeElement;sheet.textContent='';sheet.append(...nodes.flat().filter(n=>n!=null&&n!==false));overlay.classList.add('open');const f=sheet.querySelector('input,button');if(f)setTimeout(()=>f.focus(),30);}
 function closeSheet(){overlay.classList.remove('open');if(lastFocus&&lastFocus.focus)lastFocus.focus();}
 overlay.addEventListener('mousedown',e=>{if(e.target===overlay)closeSheet();});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('open'))closeSheet();});
@@ -772,6 +772,44 @@ function openTask(t){
   newItem.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addItem();}});
   paintItems();
   paintWho();paintRep();
+  /* modo várias tarefas (só ao criar) */
+  let multi=false;
+  const multiTa=h('textarea',{class:'input',id:'f-multi',style:'min-height:150px',placeholder:'Uma tarefa por linha, por exemplo:\nLavar a louça\nArrumar a cama\nTirar o lixo 20h',maxlength:'3000'});
+  const multiCat=h('select',{class:'input',id:'f-mcat'},h('option',{value:'auto'},'Automática, pelo nome de cada tarefa'),Object.entries(CATS).map(([k,v])=>h('option',{value:k},v)));
+  const multiInfo=h('p',{style:'margin:0;font-size:13px;color:var(--ink2)'},'Cada linha vira uma tarefa. Você pode escrever hora e repetição na linha, como "tirar o lixo 20h" ou "regar plantas todo dia".');
+  const linesOf=()=>multiTa.value.split('\n').map(x=>x.replace(/^\s*(?:[-•*–]|\d+[.)])\s*/,'').trim()).filter(Boolean).slice(0,40);
+  const titleField=h('div',{class:'field'},h('label',{for:'f-title'},'O que fazer'),title);
+  const multiField=h('div',{class:'field',hidden:true},h('label',{for:'f-multi'},'Tarefas, uma por linha'),multiTa,multiInfo);
+  const timeField=h('div',{class:'field'},h('label',{for:'f-time'},'Hora (opcional)'),time);
+  const catField=h('div',{class:'field'},h('label',{for:'f-cat'},'Categoria'),cat,hint);
+  const mcatField=h('div',{class:'field',hidden:true},h('label',{for:'f-mcat'},'Categoria'),multiCat);
+  const itemsField=h('div',{class:'field'},h('label',{for:'f-item'},'Checklist dentro da tarefa (opcional)'),itemsBox,newItem);
+  const noteField=h('div',{class:'field'},h('label',{for:'f-note'},'Observações (opcional)'),note);
+  const saveBtn=h('button',{class:'btn',type:'button'},'Salvar');
+  const modeSeg=h('div',{class:'seg',role:'group','aria-label':'Quantas tarefas'});
+  const applyMode=()=>{
+    titleField.hidden=multi;timeField.hidden=multi;catField.hidden=multi;itemsField.hidden=multi;noteField.hidden=multi;
+    multiField.hidden=!multi;mcatField.hidden=!multi;
+    const n=linesOf().length;
+    saveBtn.textContent=multi?(n?'Adicionar '+n+(n===1?' tarefa':' tarefas'):'Adicionar tarefas'):'Salvar';
+    modeSeg.textContent='';
+    [[false,'Uma tarefa'],[true,'Várias tarefas']].forEach(([v,l])=>modeSeg.append(h('button',{type:'button','aria-pressed':multi===v,onclick:()=>{multi=v;applyMode();(multi?multiTa:title).focus();}},l)));
+  };
+  multiTa.addEventListener('input',applyMode);
+  const saveMulti=()=>{
+    const lines=linesOf();
+    if(!lines.length){multiTa.focus();toast('Escreva pelo menos uma tarefa.');return;}
+    const base=date.value||state.sel;let last=base;
+    lines.forEach(line=>{
+      const q=parseQuick(line);if(!q.title)return;
+      const d=q.date||base;last=d;
+      const c=multiCat.value!=='auto'?multiCat.value:(guessCat(q.title)||'outros');
+      saveTask({id:uid(),title:q.title.charAt(0).toUpperCase()+q.title.slice(1),who:m.who,date:d,time:q.time,cat:c,repeat:q.repeat!=='none'?q.repeat:m.repeat,doneDates:[],by:getMe()||undefined,at:Date.now(),note:'',items:[],itemsDone:{}});
+    });
+    state.sel=base;closeSheet();render();
+    toast(lines.length+(lines.length===1?' tarefa adicionada':' tarefas adicionadas')+' para '+byName(m.who)+'.');
+  };
+  saveBtn.addEventListener('click',()=>multi?saveMulti():save());
   const save=()=>{
     addItem();
     const v=title.value.trim();
@@ -784,18 +822,19 @@ function openTask(t){
   openSheet([
     h('h2',null,edit?'Editar tarefa':'Nova tarefa'),
     edit&&m.by?h('p',{style:'margin:-8px 0 0;color:var(--ink2);font-size:14px'},'Adicionada por '+byName(m.by)+(m.at?' em '+new Date(m.at).toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'')+'.'):null,
-    h('div',{class:'field'},h('label',{for:'f-title'},'O que fazer'),title),
+    edit?null:modeSeg,
+    titleField,multiField,
     h('div',{class:'field'},h('div',{class:'lab'},'Quem faz'),segWho),
-    h('div',{class:'row2'},h('div',{class:'field'},h('label',{for:'f-date'},'Data'),date),h('div',{class:'field'},h('label',{for:'f-time'},'Hora (opcional)'),time)),
-    h('div',{class:'field'},h('label',{for:'f-cat'},'Categoria'),cat,hint),
+    h('div',{class:'row2'},h('div',{class:'field'},h('label',{for:'f-date'},'Data'),date),timeField),
+    catField,mcatField,
     h('div',{class:'field'},h('div',{class:'lab'},'Repetir'),segRep),
-    h('div',{class:'field'},h('label',{for:'f-item'},'Checklist dentro da tarefa (opcional)'),itemsBox,newItem),
-    h('div',{class:'field'},h('label',{for:'f-note'},'Observações (opcional)'),note),
+    itemsField,noteField,
     h('div',{class:'actions'},
       edit?h('button',{class:'btn danger grow',type:'button',onclick:()=>{removeTask(m.id);closeSheet();render();toast('Tarefa removida.');}},'Excluir'):null,
       h('button',{class:'btn ghost',type:'button',onclick:closeSheet},'Cancelar'),
-      h('button',{class:'btn',type:'button',onclick:save},'Salvar'))
+      saveBtn)
   ]);
+  applyMode();
 }
 function openPeople(){
   const list=state.people.map(p=>Object.assign({},p,{color:colorOf(p)}));
