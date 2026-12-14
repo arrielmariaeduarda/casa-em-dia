@@ -274,11 +274,27 @@ const ICON={
   x:'<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   check:'<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
 };
-const CATS={cozinha:'Cozinha',limpeza:'Limpeza',roupas:'Roupas',compras:'Compras',criancas:'Crianças',pets:'Pets',contas:'Contas',outros:'Outros'};
+const CATS={cozinha:'Cozinha',limpeza:'Limpeza',organizacao:'Organização',roupas:'Roupas',compras:'Compras',criancas:'Crianças',pets:'Pets',contas:'Contas',outros:'Outros'};
 const COLORS=['#2F5D50','#8A5A44','#4B5D8A','#7A4F7D','#8C7A3B','#3F6E7A'];
 const OLD=['#E8457C','#3FA796','#F2A33A','#6C7AE0','#B26BD6','#4AA3DF'];
 const colorOf=p=>{const i=OLD.indexOf(p.color);return i>=0?COLORS[i]:p.color;};
 const MSGS={none:'Nada marcado para este dia.',zero:'Uma coisa de cada vez. Comece pela mais simples.',low:'Bom ritmo. Siga na próxima.',high:'Mais da metade. Falta pouco.',all:'Dia concluído. Descanse sem culpa.'};
+const CAT_RULES=[
+  ['roupas',/\b(roupas?|lavanderia|varal|estender|dobrar|passar a ferro|ferro de passar|maquina de lavar|enxoval|lencol|lencois|toalhas?)\b/],
+  ['pets',/\b(pets?|cachorro|cao|gato|racao|passear com|veterinari[oa]|tosa|banho do (cachorro|gato))\b/],
+  ['compras',/\b(compr[ao]r?s?|mercado|supermercado|feira|padaria|farmacia|acougue|hortifruti|sacolao|lista de compras)\b/],
+  ['contas',/\b(contas?|pagar|boletos?|fatura|imposto|aluguel|condominio|luz|agua|internet|banco|iptu|ipva)\b/],
+  ['criancas',/\b(criancas?|filh[oa]s?|escola|licao|dever de casa|fralda|pediatra|creche|bebe|mamadeira|uniforme)\b/],
+  ['cozinha',/\b(louca|cozinh\w*|almoco|jantar?|cafe da manha|refeicao|marmita|fogao|geladeira|preparar|assar|bolo|lanche|forno|microondas|panelas?)\b/],
+  ['organizacao',/\b(organiz\w*|arrum\w*|guardar|separar|doar|gavetas?|armarios?|closet|despensa|bagunca|decorar)\b/],
+  ['limpeza',/\b(limp\w*|lav\w*|aspir\w*|varr\w*|esfreg\w*|pano|desinfet\w*|faxina|banheiro|vidros?|poeira|higieniz\w*|lixo|sanitario|box|espelho|passar pano|tirar o po)\b/]
+];
+function guessCat(t){
+  const n=(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  if(!n.trim())return '';
+  for(const [c,re] of CAT_RULES)if(re.test(n))return c;
+  return '';
+}
 const uid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
 
 const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
@@ -520,6 +536,15 @@ function openTask(t){
   const segRep=h('div',{class:'seg',role:'group','aria-label':'Repetir'});
   const paintWho=()=>{segWho.textContent='';state.people.forEach(p=>segWho.append(h('button',{type:'button','aria-pressed':m.who===p.id,onclick:()=>{m.who=p.id;paintWho();}},p.name)));};
   const paintRep=()=>{segRep.textContent='';[['none','Não repete'],['daily','Todo dia'],['weekly','Toda semana']].forEach(([k,l])=>segRep.append(h('button',{type:'button','aria-pressed':m.repeat===k,onclick:()=>{m.repeat=k;paintRep();}},l)));};
+  const hint=h('p',{style:'margin:0;font-size:13px;color:var(--accent);font-weight:600',hidden:true});
+  let touched=edit;
+  title.addEventListener('input',()=>{
+    if(touched)return;
+    const g=guessCat(title.value);
+    if(g){cat.value=g;hint.textContent='Categoria sugerida pelo nome da tarefa. Você pode mudar.';hint.hidden=false;}
+    else{cat.value='outros';hint.hidden=true;}
+  });
+  cat.addEventListener('change',()=>{touched=true;hint.hidden=true;});
   paintWho();paintRep();
   const save=()=>{
     const v=title.value.trim();
@@ -535,7 +560,7 @@ function openTask(t){
     h('div',{class:'field'},h('label',{for:'f-title'},'O que fazer'),title),
     h('div',{class:'field'},h('div',{class:'lab'},'Quem faz'),segWho),
     h('div',{class:'row2'},h('div',{class:'field'},h('label',{for:'f-date'},'Data'),date),h('div',{class:'field'},h('label',{for:'f-time'},'Hora (opcional)'),time)),
-    h('div',{class:'field'},h('label',{for:'f-cat'},'Categoria'),cat),
+    h('div',{class:'field'},h('label',{for:'f-cat'},'Categoria'),cat,hint),
     h('div',{class:'field'},h('div',{class:'lab'},'Repetir'),segRep),
     h('div',{class:'actions'},
       edit?h('button',{class:'btn danger grow',type:'button',onclick:()=>{removeTask(m.id);closeSheet();render();toast('Tarefa removida.');}},'Excluir'):null,
