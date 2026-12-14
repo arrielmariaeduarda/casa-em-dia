@@ -126,6 +126,7 @@ h1,h2,h3{font-family:var(--display);font-weight:500;margin:0;text-wrap:balance}
 .meta span{display:inline-flex;align-items:center;gap:5px}
 .meta svg{width:13px;height:13px}
 .late-tag{color:var(--late);font-weight:600}
+.done-by{color:var(--accent);font-weight:600}
 .who{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2);flex:none}
 @media (max-width:520px){.who .nm{display:none}}
 
@@ -213,6 +214,7 @@ h1,h2,h3{font-family:var(--display);font-weight:500;margin:0;text-wrap:balance}
       <div class="big" id="weekBig"></div>
       <div class="bar"><i id="weekBar"></i></div>
       <p id="weekMsg"></p>
+      <p id="weekBy"></p>
       <div class="streak" id="streak"></div>
       <div id="famBox" hidden style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px"><button class="linkbtn" id="copyLink" type="button">Copiar link da família</button><button class="linkbtn" id="leave" type="button">Trocar código</button></div>
     </section>
@@ -427,6 +429,11 @@ function renderPeople(){
   box.append(mk('all','Todos','','·'));
   for(const p of state.people)box.append(mk(p.id,p.name,colorOf(p),initial(p)));
 }
+function doneText(i){
+  const dt=new Date(i.at),same=iso(dt)===todayISO();
+  const when=same?dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):dt.toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  return '✓ feita '+(i.by?'por '+byName(i.by)+' · ':'')+when;
+}
 function taskRow(t,d,late){
   const done=isDone(t,d),p=person(t.who);
   const row=h('li',{class:'task'+(done?' done':'')});
@@ -434,6 +441,7 @@ function taskRow(t,d,late){
   const meta=h('div',{class:'meta'},
     h('span',null,CATS[t.cat]||CATS.outros),
     t.time?h('span',null,svg(ICON.clock),t.time):null,
+    done&&t.doneInfo&&t.doneInfo[d]?h('span',{class:'done-by'},doneText(t.doneInfo[d])):null,
     t.by?h('span',{title:t.at?new Date(t.at).toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):''},'por '+byName(t.by)):null,
     t.repeat==='daily'?h('span',null,svg(ICON.repeat),'todo dia'):t.repeat==='weekly'?h('span',null,svg(ICON.repeat),'toda '+parse(t.date).toLocaleDateString('pt-BR',{weekday:'long'})):null,
     late?h('span',{class:'late-tag'},'era para '+parse(t.date).toLocaleDateString('pt-BR',{day:'numeric',month:'short'})):isLateTime(t,d)?h('span',{class:'late-tag'},'atrasada desde '+t.time):null);
@@ -482,6 +490,10 @@ function renderStats(){
   $('#weekBig').textContent=done+' de '+total+' tarefas';
   $('#weekBar').style.width=pct+'%';
   $('#weekMsg').textContent=!total?'Sem tarefas nesta semana.':pct===100?'Semana concluída.':'Faltam '+(total-done)+' para fechar a semana.';
+  const cnt={};const ws=weekStart(state.sel);
+  for(let i=0;i<7;i++){const d=addDays(ws,i);for(const t of dayTasks(d)){const di=t.doneInfo&&t.doneInfo[d];if(isDone(t,d)&&di&&di.by)cnt[di.by]=(cnt[di.by]||0)+1;}}
+  const parts=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).map(([id,n])=>byName(id)+' '+n);
+  $('#weekBy').textContent=parts.length?'Feitas por: '+parts.join(' · '):'';
   const s=streak(),box=$('#streak');box.textContent='';
   box.append(h('b',null,s),s===1?'dia seguido em dia':s?'dias seguidos em dia':'dias seguidos. Comece hoje.');
 }
@@ -548,7 +560,9 @@ function toggle(id,d,row){
   const t=state.tasks.find(x=>x.id===id);if(!t)return;
   const dd=(t.doneDates||[]).slice(),i=dd.indexOf(d),nowDone=i<0;
   if(nowDone)dd.push(d);else dd.splice(i,1);
-  saveTask(Object.assign({},t,{doneDates:dd}));
+  const di=Object.assign({},t.doneInfo||{});
+  if(nowDone)di[d]={by:getMe()||null,at:Date.now()};else delete di[d];
+  saveTask(Object.assign({},t,{doneDates:dd,doneInfo:di}));
   if(nowDone){
     row.classList.add('just');
     const left=rangeTasks().filter(([x,dd2])=>!isDone(x,dd2)).length;
