@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#2F5D50">
+<meta name="theme-color" content="#EEF2F0">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -12,26 +12,29 @@
 <title>Casa em dia</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* Layout: coluna lateral estreita com o resumo do dia, coluna principal com a lista. Serifa para títulos, grotesca para dados. */
 :root{
-  --bg:#F5F4F1; --surface:#FFFFFF; --ink:#1B1F1D; --ink2:#6A706C; --line:#E3E1DB;
-  --accent:#2F5D50; --accent-ink:#FFFFFF; --soft:#E9EFEC; --late:#A94E24;
-  --display:'Newsreader',Georgia,'Times New Roman',serif;
-  --body:'Hanken Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --bg:#EEF2F0; --surface:#FFFFFF; --ink:#1C2622; --ink2:#6B7872; --line:#E2E8E5;
+  --accent:#2A9D78; --accent-ink:#FFFFFF; --accent-dk:#1D7A5C; --soft:#E2F3EB; --mint:#CFEEDF; --chip:#F1F4F3; --late:#C2522B; --late-bg:#FDECE4;
+  --shadow:0 1px 2px rgba(24,48,38,.05),0 10px 26px rgba(24,48,38,.07);
+  --display:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --body:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){
   :root:not([data-theme="light"]){
-    --bg:#121513; --surface:#1A1E1C; --ink:#ECEEEB; --ink2:#9AA29D; --line:#2B312E;
-    --accent:#86C2AE; --accent-ink:#0E1A16; --soft:#1F2825; --late:#E0905F;
+    --bg:#101412; --surface:#1A201D; --ink:#ECF1EE; --ink2:#9AA7A0; --line:#2A332F;
+    --accent:#5FD3A8; --accent-ink:#0C1F18; --accent-dk:#7FE0BC; --soft:#1F2D27; --mint:#25382F; --chip:#232B27; --late:#F0966A; --late-bg:#33231C;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 26px rgba(0,0,0,.25);
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#121513; --surface:#1A1E1C; --ink:#ECEEEB; --ink2:#9AA29D; --line:#2B312E;
-  --accent:#86C2AE; --accent-ink:#0E1A16; --soft:#1F2825; --late:#E0905F;
+  --bg:#101412; --surface:#1A201D; --ink:#ECF1EE; --ink2:#9AA7A0; --line:#2A332F;
+  --accent:#5FD3A8; --accent-ink:#0C1F18; --accent-dk:#7FE0BC; --soft:#1F2D27; --mint:#25382F; --chip:#232B27; --late:#F0966A; --late-bg:#33231C;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 26px rgba(0,0,0,.25);
   color-scheme:dark;
 }
 *{box-sizing:border-box}
@@ -43,9 +46,10 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 h1,h2,h3{font-family:var(--display);font-weight:500;margin:0;text-wrap:balance}
 
 .app{max-width:1040px;margin:0 auto;padding:28px 20px 120px;display:grid;gap:28px;
-  grid-template-areas:"hero" "strip" "people" "list" "stats"}
-.hero{grid-area:hero}.main,.side{display:contents}.strip{grid-area:strip}.list{grid-area:list}.people{grid-area:people}.stats{grid-area:stats}
+  grid-template-areas:"hero" "late" "views" "strip" "people" "list" "stats"}
+.hero{grid-area:hero}.latebar{grid-area:late}.views{grid-area:views}.main,.side{display:contents}.strip{grid-area:strip}.list{grid-area:list}.people{grid-area:people}.stats{grid-area:stats}
 @media (min-width:900px){
+  .latebar,.views{grid-area:auto}
   .app{grid-template-columns:300px 1fr;column-gap:56px;align-items:start;padding-top:56px;grid-template-areas:"side main"}
   .main,.side{display:flex;flex-direction:column;gap:36px;min-width:0}.main{grid-area:main}.side{grid-area:side;position:sticky;top:40px}
 }
@@ -86,6 +90,7 @@ h1,h2,h3{font-family:var(--display);font-weight:500;margin:0;text-wrap:balance}
 /* VIEWS */
 .views{margin-bottom:-12px;align-items:center}
 .views .vc{font-size:12px;font-weight:700;opacity:.75}
+.field>label.latechk{text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);display:flex;margin-top:4px}
 .latechk{display:flex;align-items:center;gap:10px;font-weight:600;font-size:14px;cursor:pointer;padding:2px 0}
 .latechk input{width:18px;height:18px;accent-color:var(--accent)}
 .views .catsel{width:auto;margin-left:auto;padding:7px 12px;border-radius:99px;font-size:14px;font-weight:600;background:transparent}
@@ -239,6 +244,105 @@ textarea.input{min-height:76px;resize:vertical;font-family:inherit}
 
 .toast{position:fixed;left:50%;bottom:92px;transform:translate(-50%,16px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:99px;font-weight:500;font-size:14px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:30;max-width:calc(100% - 32px);text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ===== VISUAL: cartões suaves, menta e cinza claro ===== */
+h1,h2,h3{font-weight:700;letter-spacing:-.01em}
+.app{padding-top:20px}
+@media (min-width:900px){.app{padding-top:40px;column-gap:32px}.main,.side{gap:18px}.side{top:24px}}
+.app{gap:16px}
+.hero,.people,.stats,.strip{background:var(--surface);border-radius:24px;padding:22px;box-shadow:var(--shadow)}
+.hero{background:linear-gradient(145deg,#D7F1E4 0%,#EAF7F1 60%,#F6FBF8 100%);color:#1C2622}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hero{background:linear-gradient(145deg,#1F3A2F,#1A2A23);color:var(--ink)}}
+:root[data-theme="dark"] .hero{background:linear-gradient(145deg,#1F3A2F,#1A2A23);color:var(--ink)}
+.hero .eyebrow{font-size:13px;color:var(--accent-dk)}
+.hero h1{font-size:30px;line-height:1.1;margin:4px 0 16px}
+.count b{font-size:56px;font-weight:800;color:var(--accent-dk);letter-spacing:-.04em}
+.bar{height:10px;border-radius:99px;background:rgba(42,157,120,.18)}
+.bar i{border-radius:99px;background:linear-gradient(90deg,#3BBE93,var(--accent))}
+.hero p{font-family:var(--body);font-style:normal;font-size:15px;color:var(--ink2);max-width:none}
+.stats .big{font-size:22px;font-weight:700}
+.streak{border-top-color:var(--line)}
+.sechead{margin-bottom:12px}
+.label{letter-spacing:.06em}
+.linkbtn{text-decoration:none;color:var(--accent-dk);font-weight:700}
+.linkbtn:hover{text-decoration:underline}
+.tools .linkbtn{background:var(--surface);padding:7px 14px;border-radius:99px;box-shadow:var(--shadow);font-size:13px}
+.tools{gap:8px;margin:-4px 0 14px}
+.pbtn{background:var(--chip);border-color:transparent;font-weight:600}
+.pbtn:hover{background:var(--soft)}
+.pbtn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.av{font-weight:700}
+.av.all{background:var(--ink2)}
+/* abas */
+.views.seg button{background:var(--surface);border-color:transparent;box-shadow:var(--shadow);padding:9px 16px}
+.views.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.views .catsel{background:var(--surface);border:0;box-shadow:var(--shadow);padding:9px 14px}
+/* semana */
+.striphead h2{font-size:18px}
+.iconbtn{background:var(--chip);border-color:transparent}
+.pill{background:var(--chip);border-color:transparent}
+.days{border:0;gap:6px}
+.day{border-radius:16px;padding:10px 0;background:var(--chip)}
+.day:hover{background:var(--soft)}
+.day b{font-family:var(--body);font-weight:700;font-size:19px}
+.day.today small{color:var(--accent-dk)}
+.day.today:not(.sel){box-shadow:inset 0 0 0 2px var(--accent)}
+.day.sel{background:var(--accent)}
+.day.sel small,.day.sel b{color:var(--accent-ink)}
+.day.sel i.has,.day.sel i.all{background:var(--accent-ink)}
+.rangebar{border:0;padding:12px 0 0}
+/* lista */
+.listhead{margin-bottom:12px}
+.listhead h2{font-size:28px}
+.lb{gap:16px}
+.grouptitle,.dayhead{border-bottom:0;padding-bottom:6px}
+.grouptitle{color:var(--ink2)}
+.grouptitle.late{color:var(--late);border:0}
+.dayhead h3{font-size:19px}
+.istoday .dayhead h3{color:var(--accent-dk)}
+.noneday{border:0;background:var(--chip);border-radius:14px;padding:12px 16px}
+.zoneempty{border:1px dashed var(--line);background:transparent}
+.zone{padding:6px 8px 10px}
+.zone .dayhead h3{font-size:18px}
+.tasks{gap:10px}
+.task{border:0;border-radius:20px;padding:14px 16px 14px 14px;background:linear-gradient(var(--tint,transparent),var(--tint,transparent)),var(--surface);box-shadow:inset 4px 0 0 var(--bar,transparent),var(--shadow)}
+.task .t{font-size:16px;font-weight:700}
+.check{width:30px;height:30px;border-color:var(--mint);border-width:2px;background:var(--surface)}
+.check:hover{border-color:var(--accent);background:var(--soft)}
+.meta{gap:6px 8px;margin-top:6px}
+.meta span{background:var(--chip);border-radius:99px;padding:2px 10px;font-size:12px;font-weight:600}
+.meta span:first-child{background:var(--soft);color:var(--accent-dk)}
+.meta .late-tag,.late-tag{background:var(--late-bg);color:var(--late)}
+.meta .done-by{background:var(--soft);color:var(--accent-dk)}
+.task.done{opacity:.7}
+.task.ghost{border:0;border-radius:20px}
+.grip:hover,.grip:focus-visible{background:var(--chip)}
+.zone.over{background:var(--soft)}
+.quick .input{background:var(--surface);border-color:transparent;box-shadow:var(--shadow);padding:14px 20px}
+.btn{box-shadow:0 6px 16px rgba(42,157,120,.28);padding:12px 24px;font-weight:700}
+.btn.ghost{background:var(--chip);border-color:transparent;box-shadow:none;color:var(--ink)}
+.btn.ghost:hover{background:var(--soft)}
+.btn.danger{box-shadow:none;background:var(--late-bg);border-color:transparent}
+.empty{background:var(--surface);border:0;border-radius:24px;padding:32px 24px;box-shadow:var(--shadow)}
+.empty h3{font-size:22px}
+.latebar{border:0;border-radius:20px;background:var(--late-bg);padding:14px 18px}
+.bulkbar{border:2px solid var(--accent);border-radius:20px}
+.fab{background:var(--accent);color:var(--accent-ink);box-shadow:0 10px 28px rgba(42,157,120,.4);font-weight:700}
+/* janelas */
+.overlay{background:rgba(20,32,27,.45)}
+.sheet{border-radius:28px 28px 0 0;padding:28px 24px 24px}
+@media (min-width:640px){.sheet{border-radius:28px}}
+.sheet h2{font-size:24px}
+.field>label,.field>.lab{letter-spacing:.05em}
+.input{background:var(--chip);border-color:transparent;border-radius:14px;padding:13px 15px}
+.input:focus{border-color:var(--accent);background:var(--surface)}
+.seg button{background:var(--chip);border-color:transparent}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.itemrow,.tpl,.sumlist li{border-color:var(--line)}
+.sw[aria-pressed="true"]{border-color:var(--ink)}
+.login .box{background:var(--surface);padding:32px;border-radius:28px;box-shadow:var(--shadow);max-width:400px}
+.login h1{font-size:36px}
+.toast{background:var(--ink);color:var(--bg);border-radius:16px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -291,7 +395,7 @@ textarea.input{min-height:76px;resize:vertical;font-family:inherit}
     <section class="list" aria-label="Tarefas">
       <div class="listhead"><h2 id="listTitle"></h2><span id="listCount"></span></div>
       <div class="tools"><button class="linkbtn" id="routinesBtn" type="button">Rotinas e modelos</button><button class="linkbtn" id="summaryBtn" type="button">Resumo do dia</button><button class="linkbtn" id="periodBtn" type="button">Por período</button><button class="linkbtn" id="selBtn" type="button">Selecionar</button><button class="linkbtn" id="undoBtn" type="button" disabled>Desfazer</button></div>
-      <form class="quick" id="quick"><input class="input" id="quickIn" type="text" autocomplete="off" aria-label="Adicionar tarefa rápida" placeholder="Nova tarefa… (ex.: comprar pão amanhã 9h)"><button class="btn" type="submit">Adicionar</button></form>
+      <form class="quick" id="quick"><input class="input" id="quickIn" type="text" autocomplete="off" aria-label="Adicionar tarefa rápida" placeholder="Nova tarefa… (ex.: pão amanhã 9h)"><button class="btn" type="submit">Adicionar</button></form>
       <div id="listBody" class="lb"></div>
     </section>
   </div>
@@ -871,7 +975,7 @@ function openMe(){
     h('div',{class:'actions'},h('button',{class:'btn ghost',type:'button',onclick:closeSheet},'Agora não'),ok)]);
 }
 function maybeAskMe(){setTimeout(()=>{if(!meOf()&&!overlay.classList.contains('open'))openMe();},900);}
-function render(){$('#quickIn').placeholder=state.view==='later'?'Anotar algo para fazer quando der…':'Nova tarefa… (ex.: comprar pão amanhã 9h)';$('#periodBtn').textContent=state.byPeriod?'Por período: sim':'Por período: não';$('#periodBtn').hidden=state.view!=='day';renderUndo();$('#selBtn').textContent=state.select?'Sair da seleção':'Selecionar';renderLate();renderMe();$('#installBtn').hidden=standalone();renderHero();renderViews();renderStrip();renderPeople();renderList();renderStats();}
+function render(){$('#quickIn').placeholder=state.view==='later'?'Anotar algo para fazer quando der…':'Nova tarefa… (ex.: pão amanhã 9h)';$('#periodBtn').textContent=state.byPeriod?'Por período: sim':'Por período: não';$('#periodBtn').hidden=state.view!=='day';renderUndo();$('#selBtn').textContent=state.select?'Sair da seleção':'Selecionar';renderLate();renderMe();$('#installBtn').hidden=standalone();renderHero();renderViews();renderStrip();renderPeople();renderList();renderStats();}
 
 function toggle(id,d,row){
   const t=state.tasks.find(x=>x.id===id);if(!t)return;
