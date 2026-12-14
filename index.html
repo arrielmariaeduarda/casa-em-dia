@@ -117,8 +117,13 @@ h1,h2,h3{font-family:var(--display);font-weight:500;margin:0;text-wrap:balance}
 .group{display:flex;flex-direction:column}
 .grouptitle{padding-bottom:8px;border-bottom:1px solid var(--ink)}
 .grouptitle.late{color:var(--late);border-color:var(--late)}
-.tasks{list-style:none;margin:0;padding:0}
-.task{display:flex;align-items:center;gap:16px;padding:16px 4px;border-bottom:1px solid var(--line);transition:opacity .3s}
+.tasks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.task{display:flex;align-items:center;gap:16px;padding:14px 14px 14px 12px;border:1px solid var(--line);border-radius:12px;background:var(--tint,transparent);box-shadow:inset 3px 0 0 var(--bar,transparent);transition:opacity .3s}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-left:44px}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer}
+.sw[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface) inset}
+.colorpick{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2);cursor:pointer}
+.colorpick input{width:34px;height:26px;border:1px solid var(--line);border-radius:6px;padding:0;background:none;cursor:pointer}
 .check{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--ink2);background:transparent;flex:none;display:grid;place-items:center;padding:0;transition:background .25s,border-color .25s}
 .check:hover{border-color:var(--accent);background:var(--soft)}
 .check svg{width:16px;height:16px;stroke:var(--accent-ink);stroke-width:3;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .3s .1s}
@@ -139,7 +144,7 @@ h1,h2,h3{font-family:var(--display);font-weight:500;margin:0;text-wrap:balance}
 .zone .dayhead h3{font-size:22px}
 .zoneempty{border-bottom:1px dashed var(--line)}
 .task.dragging{opacity:.3}
-.task.ghost{position:fixed;z-index:60;pointer-events:none;background:var(--surface);box-shadow:0 14px 34px rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;padding:12px 10px;margin:0}
+.task.ghost{position:fixed;z-index:60;pointer-events:none;background:linear-gradient(var(--tint,transparent),var(--tint,transparent)),var(--surface);box-shadow:0 14px 34px rgba(0,0,0,.28);border:1px solid var(--line);border-radius:12px;padding:12px 10px;margin:0}
 body.dragging-now{user-select:none;-webkit-user-select:none;cursor:grabbing}
 .seg button.preset{border-style:dashed;color:var(--ink2)}
 .tools{display:flex;gap:18px;flex-wrap:wrap;margin:-8px 0 14px}
@@ -333,6 +338,12 @@ const ICON={
 const CATS={cozinha:'Cozinha',limpeza:'Limpeza',organizacao:'Organização',roupas:'Roupas',compras:'Compras',criancas:'Crianças',pets:'Pets',contas:'Contas',outros:'Outros'};
 const COLORS=['#2F5D50','#8A5A44','#4B5D8A','#7A4F7D','#8C7A3B','#3F6E7A'];
 const OLD=['#E8457C','#3FA796','#F2A33A','#6C7AE0','#B26BD6','#4AA3DF'];
+const PALETTE=['#2F5D50','#8A5A44','#4B5D8A','#7A4F7D','#8C7A3B','#3F6E7A','#B5483A','#C77D2E','#5B8C5A','#D06A8E'];
+const okHex=c=>/^#[0-9a-f]{6}$/i.test(c||'');
+const rgbOf=c=>{const m=okHex(c)?c.slice(1):'8A918C';return [0,2,4].map(i=>parseInt(m.slice(i,i+2),16));};
+const inkOn=c=>{const [r,g,b]=rgbOf(c);return (0.299*r+0.587*g+0.114*b)/255>0.62?'#1B1F1D':'#FFFFFF';};
+const avStyle=c=>'background:'+c+';color:'+inkOn(c);
+const tintOf=(c,a)=>{const [r,g,b]=rgbOf(c);return 'rgba('+r+','+g+','+b+','+a+')';};
 const colorOf=p=>{const i=OLD.indexOf(p.color);return i>=0?COLORS[i]:p.color;};
 const MSGS={none:'Nada marcado para este dia.',zero:'Uma coisa de cada vez. Comece pela mais simples.',low:'Bom ritmo. Siga na próxima.',high:'Mais da metade. Falta pouco.',all:'Dia concluído. Descanse sem culpa.'};
 const CAT_RULES=[
@@ -505,7 +516,7 @@ function renderPeople(){
   const box=$('#plist');box.textContent='';
   const [ra,rb]=range();const cnt=id=>{let n=0;for(const d of eachDay(ra,rb))for(const t of dayTasks(d))if((id==='all'||(id==='none'?isUnassigned(t):t.who===id))&&!isDone(t,d))n++;return n;};
   const mk=(id,name,color,av)=>h('button',{class:'pbtn','aria-pressed':state.who===id,onclick:()=>{state.who=id;render();}},
-    h('span',{class:'av'+(id==='all'?' all':''),style:id==='all'?'':'background:'+color},av),name,h('span',{class:'n'},cnt(id)));
+    h('span',{class:'av'+(id==='all'?' all':''),style:id==='all'?'':avStyle(color)},av),name,h('span',{class:'n'},cnt(id)));
   box.append(mk('all','Todos','','·'));
   for(const p of state.people)box.append(mk(p.id,p.name,colorOf(p),initial(p)));
   if(state.who==='none'||state.tasks.some(isUnassigned))box.append(mk('none','A definir','#8A918C','?'));
@@ -568,7 +579,7 @@ function startDrag(e,t,row){
 }
 function taskRow(t,d,late,drag){
   const done=isDone(t,d),p=person(t.who);
-  const row=h('li',{class:'task'+(done?' done':'')});
+  const row=h('li',{class:'task'+(done?' done':''),style:p.id==='x'?'':'--tint:'+tintOf(colorOf(p),.2)+';--bar:'+colorOf(p)});
   const chk=h('button',{class:'check','aria-label':(done?'Desmarcar: ':'Marcar como feita: ')+t.title,'aria-pressed':done,onclick:()=>toggle(t.id,d,row)},svg(ICON.check));
   const pick=state.select?h('input',{type:'checkbox',class:'pickbox',checked:state.picked.has(t.id),'aria-label':'Selecionar '+t.title,onchange:e=>{if(e.target.checked)state.picked.add(t.id);else state.picked.delete(t.id);renderBulk();}}):null;
   const its=t.items||[],okIds=(t.itemsDone&&t.itemsDone[d])||[];
@@ -590,7 +601,7 @@ function taskRow(t,d,late,drag){
     onkeydown:e=>{if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;e.preventDefault();const i=ZONE_ORDER.indexOf(periodOf(t)||'none')+(e.key==='ArrowUp'?-1:1);if(i>=0&&i<ZONE_ORDER.length)moveToZone(t,ZONE_ORDER[i]);}},svg(GRIP)):null;
   row.append(grip,pick||chk,h('div',{class:'mid'},
       h('button',{class:'body',onclick:()=>{if(state.select&&pick)pick.click();else openTask(t,d);}},h('div',{class:'t'},t.title),t.note?h('div',{class:'note'},t.note):null,meta),itemsEl),
-    h('div',{class:'who'},h('span',{class:'nm'},p.name),h('span',{class:'av',style:'background:'+colorOf(p),title:p.name},initial(p))));
+    h('div',{class:'who'},h('span',{class:'nm'},p.name),h('span',{class:'av',style:avStyle(colorOf(p)),title:p.name},initial(p))));
   return row;
 }
 const group=(title,items,cls)=>h('div',{class:'group'},h('div',{class:'label grouptitle '+(cls||'')},title),h('ul',{class:'tasks'},items));
@@ -987,24 +998,32 @@ function openTask(t,dctx){
 }
 function openPeople(){
   const list=state.people.map(p=>Object.assign({},p,{color:colorOf(p)}));
-  const box=h('div',{style:'display:flex;flex-direction:column;gap:10px'});
+  const box=h('div',{style:'display:flex;flex-direction:column;gap:16px'});
   const paint=()=>{
     box.textContent='';
     list.forEach((p,i)=>{
-      const inp=h('input',{class:'input',type:'text',value:p.name,maxlength:'20','aria-label':'Nome da pessoa '+(i+1),oninput:e=>{p.name=e.target.value;}});
-      const col=h('button',{type:'button',class:'av','aria-label':'Trocar cor',style:'background:'+p.color+';border:0;width:34px;height:34px;font-size:14px',onclick:()=>{p.color=COLORS[(COLORS.indexOf(p.color)+1)%COLORS.length];paint();}},initial(p));
-      box.append(h('div',{class:'prow'},col,inp,list.length>1?h('button',{type:'button',class:'iconbtn','aria-label':'Remover '+p.name,onclick:()=>{list.splice(i,1);paint();}},svg(ICON.x)):null));
+      const inp=h('input',{class:'input',type:'text',value:p.name,maxlength:'20','aria-label':'Nome da pessoa '+(i+1),oninput:e=>{p.name=e.target.value;av.textContent=initial(p);}});
+      const av=h('span',{class:'av',style:avStyle(p.color)+';width:34px;height:34px;font-size:14px'},initial(p));
+      const sw=h('div',{class:'swatches',role:'group','aria-label':'Cor de '+p.name});
+      const paintSw=()=>{sw.textContent='';
+        PALETTE.forEach(c=>sw.append(h('button',{type:'button',class:'sw','aria-label':'Cor '+c,'aria-pressed':p.color.toLowerCase()===c.toLowerCase(),style:'background:'+c,onclick:()=>{p.color=c;av.setAttribute('style',avStyle(c)+';width:34px;height:34px;font-size:14px');picker.value=c;paintSw();}})));
+        sw.append(h('label',{class:'colorpick'},picker,'Outra cor'));
+      };
+      const picker=h('input',{type:'color',value:okHex(p.color)?p.color:'#8A918C','aria-label':'Cor personalizada de '+p.name,oninput:e=>{p.color=e.target.value;av.setAttribute('style',avStyle(p.color)+';width:34px;height:34px;font-size:14px');sw.querySelectorAll('.sw').forEach(x=>x.setAttribute('aria-pressed','false'));}});
+      paintSw();
+      box.append(h('div',{style:'display:flex;flex-direction:column;gap:8px'},
+        h('div',{class:'prow'},av,inp,list.length>1?h('button',{type:'button',class:'iconbtn','aria-label':'Remover '+p.name,onclick:()=>{list.splice(i,1);paint();}},svg(ICON.x)):null),sw));
     });
   };
   paint();
   openSheet([
     h('h2',null,'Quem ajuda na casa'),
-    h('p',{style:'margin:0;color:var(--ink2);font-size:14px'},'Toque na bolinha para trocar a cor.'),
+    h('p',{style:'margin:0;color:var(--ink2);font-size:14px'},'Escolha uma cor para cada pessoa. A linha das tarefas dela fica com um tom dessa cor.'),
     box,
-    h('button',{class:'btn ghost',type:'button',onclick:()=>{if(list.length>=8)return toast('Máximo de 8 pessoas.');list.push({id:uid(),name:'Nova pessoa',color:COLORS[list.length%COLORS.length]});paint();}},'Adicionar pessoa'),
+    h('button',{class:'btn ghost',type:'button',onclick:()=>{if(list.length>=8)return toast('Máximo de 8 pessoas.');list.push({id:uid(),name:'Nova pessoa',color:PALETTE[list.length%PALETTE.length]});paint();}},'Adicionar pessoa'),
     h('div',{class:'actions'},h('button',{class:'btn ghost',type:'button',onclick:closeSheet},'Cancelar'),
       h('button',{class:'btn',type:'button',onclick:()=>{
-        act('Editar pessoas',()=>{state.people=list.map(p=>({id:p.id,name:p.name.trim()||'Sem nome',color:p.color}));savePeople();});
+        act('Editar pessoas',()=>{state.people=list.map(p=>({id:p.id,name:p.name.trim()||'Sem nome',color:okHex(p.color)?p.color:COLORS[0]}));savePeople();});
         if(state.who!=='all'&&state.who!=='none'&&!state.people.some(p=>p.id===state.who))state.who='all';
         closeSheet();render();
       }},'Salvar'))
