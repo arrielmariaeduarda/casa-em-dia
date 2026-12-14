@@ -131,6 +131,7 @@ h1,h2,h3{font-family:var(--display);font-weight:500;margin:0;text-wrap:balance}
 .it{display:flex;gap:10px;align-items:center;font-size:15px;cursor:pointer}
 .it input{width:18px;height:18px;accent-color:var(--accent);flex:none}
 .it.on{color:var(--ink2);text-decoration:line-through}
+.seg button.preset{border-style:dashed;color:var(--ink2)}
 .tools{display:flex;gap:18px;flex-wrap:wrap;margin:-8px 0 14px}
 .tools .linkbtn:disabled{opacity:.4;cursor:default;text-decoration:none}
 .bulkbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px 14px;border:1px solid var(--ink);border-radius:12px;background:var(--surface)}
@@ -405,6 +406,7 @@ function occurs(t,d){
   if(t.repeat==='none'||!t.repeat)return t.date===d;
   if(d<t.date)return false;
   if(t.repeat==='daily')return true;
+  if(t.repeat==='custom')return (t.days||[]).indexOf(parse(d).getDay())>=0;
   if(t.repeat==='monthly'){const dd=parse(d),last=new Date(dd.getFullYear(),dd.getMonth()+1,0).getDate();return dd.getDate()===Math.min(parse(t.date).getDate(),last);}
   return parse(d).getDay()===parse(t.date).getDay();
 }
@@ -497,7 +499,17 @@ function doneText(i){
   const when=same?dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):dt.toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
   return '✓ feita '+(i.by?'por '+byName(i.by)+' · ':'')+when;
 }
+const DAY_ABBR=['dom','seg','ter','qua','qui','sex','sáb'];
+function fmtDays(days){
+  const d=[...new Set(days||[])].sort((a,b)=>a-b),k=d.join(',');
+  if(d.length===7)return 'todo dia';
+  if(k==='1,2,3,4,5')return 'dias úteis';
+  if(k==='0,6')return 'fim de semana';
+  const n=d.map(x=>DAY_ABBR[x]);
+  return n.length>1?n.slice(0,-1).join(', ')+' e '+n[n.length-1]:(n[0]||'');
+}
 function repLabel(t){
+  if(t.repeat==='custom')return fmtDays(t.days);
   if(t.repeat==='daily')return 'todo dia';
   if(t.repeat==='weekly')return 'toda '+parse(t.date).toLocaleDateString('pt-BR',{weekday:'long'});
   if(t.repeat==='monthly')return 'todo mês, dia '+parse(t.date).getDate();
@@ -630,25 +642,30 @@ function maybeNotify(force){
 }
 /* ---------- adicionar rápido ---------- */
 function parseQuick(raw){
-  let t=' '+raw.trim()+' ',date=null,time='',repeat='none';
+  let t=' '+raw.trim()+' ',date=null,time='',repeat='none',days=[];
   const cut=re=>{const m=t.match(re);if(m){t=t.replace(re,' ');return m;}return null;};
-  if(cut(/\s(todo dia)(?=\s)/i))repeat='daily';
+  const dm=cut(/\s(?:tod[oa]s?\s+(?:as\s+|os\s+)?)((?:(?:domingo|segunda|ter[çc]a|quarta|quinta|sexta|s[áa]bado)(?:-feiras?)?(?:\s*(?:,|e)\s*)?)+)(?=\s)/i);
+  if(dm){
+    const g=dm[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),names=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
+    days=names.map((n,i)=>g.indexOf(n)>=0?i:-1).filter(i=>i>=0);repeat='custom';
+  }
+  else if(cut(/\s(todo dia)(?=\s)/i))repeat='daily';
   else if(cut(/\s(toda semana)(?=\s)/i))repeat='weekly';
   else if(cut(/\s(todo m[eê]s)(?=\s)/i))repeat='monthly';
   if(cut(/\s(amanh[ãa])(?=\s)/i))date=addDays(todayISO(),1);
   else if(cut(/\s(hoje)(?=\s)/i))date=todayISO();
   const m=cut(/\s(?:[àa]s\s+)?(?:[01]?\d|2[0-3])(?::|h)(?:[0-5]\d)?(?=\s)/i);
   if(m){const x=m[0].match(/([01]?\d|2[0-3])(?::|h)([0-5]\d)?/);time=pad2(Number(x[1]))+':'+(x[2]||'00');}
-  return {title:t.replace(/\s+/g,' ').trim(),date,time,repeat};
+  return {title:t.replace(/\s+/g,' ').trim(),date,time,repeat,days};
 }
 function quickAdd(raw){
   const q=parseQuick(raw);if(!q.title)return;
   const base=(state.view==='day'||state.view==='week')?state.sel:todayISO();
   const who=getMe()&&state.people.some(p=>p.id===getMe())?getMe():(state.who!=='all'?state.who:state.people[0].id);
   const cat=guessCat(q.title)||'outros',date=q.date||base;
-  act('Adicionar tarefa',()=>saveTask({id:uid(),title:q.title.charAt(0).toUpperCase()+q.title.slice(1),who,date,time:q.time,cat,repeat:q.repeat,doneDates:[],by:getMe()||undefined,at:Date.now(),note:'',items:[],itemsDone:{}}));
+  act('Adicionar tarefa',()=>saveTask({id:uid(),title:q.title.charAt(0).toUpperCase()+q.title.slice(1),who,date,time:q.time,cat,repeat:q.repeat,days:q.days,doneDates:[],by:getMe()||undefined,at:Date.now(),note:'',items:[],itemsDone:{}}));
   render();
-  toast('Adicionada: '+(CATS[cat]||'Outros')+' · '+fmtShort(date)+(q.time?' · '+q.time:'')+(q.repeat!=='none'?' · '+({daily:'todo dia',weekly:'toda semana',monthly:'todo mês'})[q.repeat]:''),true);
+  toast('Adicionada: '+(CATS[cat]||'Outros')+' · '+fmtShort(date)+(q.time?' · '+q.time:'')+(q.repeat!=='none'?' · '+(q.repeat==='custom'?fmtDays(q.days):({daily:'todo dia',weekly:'toda semana',monthly:'todo mês'})[q.repeat]):''),true);
 }
 
 /* ---------- rotinas e modelos ---------- */
@@ -804,7 +821,15 @@ function openTask(t,dctx){
   const segWho=h('div',{class:'seg',role:'group','aria-label':'Responsável'});
   const segRep=h('div',{class:'seg',role:'group','aria-label':'Repetir'});
   const paintWho=()=>{segWho.textContent='';state.people.forEach(p=>segWho.append(h('button',{type:'button','aria-pressed':m.who===p.id,onclick:()=>{m.who=p.id;paintWho();}},p.name)));segWho.append(h('button',{type:'button','aria-pressed':!m.who,onclick:()=>{m.who='';paintWho();}},'A definir'));};
-  const paintRep=()=>{segRep.textContent='';[['none','Não repete'],['daily','Todo dia'],['weekly','Toda semana'],['monthly','Todo mês']].forEach(([k,l])=>segRep.append(h('button',{type:'button','aria-pressed':m.repeat===k,onclick:()=>{m.repeat=k;paintRep();}},l)));};
+  const paintRep=()=>{segRep.textContent='';[['none','Não repete'],['daily','Todo dia'],['weekly','Toda semana'],['monthly','Todo mês'],['custom','Dias da semana']].forEach(([k,l])=>segRep.append(h('button',{type:'button','aria-pressed':m.repeat===k,onclick:()=>{m.repeat=k;if(k==='custom'&&!(m.days||[]).length)m.days=[parse(date.value||m.date).getDay()];paintRep();paintDays();}},l)));};
+  m.days=(m.days||[]).slice();
+  const daysSeg=h('div',{class:'seg',role:'group','aria-label':'Dias da semana'});
+  const daysBox=h('div',{class:'field',hidden:true},h('div',{class:'lab'},'Em quais dias'),daysSeg);
+  const paintDays=()=>{
+    daysBox.hidden=m.repeat!=='custom';daysSeg.textContent='';
+    ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].forEach((n,i)=>daysSeg.append(h('button',{type:'button','aria-pressed':m.days.indexOf(i)>=0,'aria-label':['domingo','segunda','terça','quarta','quinta','sexta','sábado'][i],onclick:()=>{const k=m.days.indexOf(i);if(k>=0)m.days.splice(k,1);else m.days.push(i);paintDays();}},n)));
+    [['Dias úteis',[1,2,3,4,5]],['Fim de semana',[0,6]]].forEach(([l,v])=>daysSeg.append(h('button',{type:'button',class:'preset',onclick:()=>{m.days=v.slice();paintDays();}},l)));
+  };
   const hint=h('p',{style:'margin:0;font-size:13px;color:var(--accent);font-weight:600',hidden:true});
   let touched=edit;
   title.addEventListener('input',()=>{
@@ -822,7 +847,7 @@ function openTask(t,dctx){
   const addItem=()=>{const v=newItem.value.trim();if(!v)return;items.push({id:uid(),t:v});newItem.value='';paintItems();};
   newItem.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addItem();}});
   paintItems();
-  paintWho();paintRep();
+  paintWho();paintRep();paintDays();
   /* modo várias tarefas (só ao criar) */
   let multi=false;
   const multiTa=h('textarea',{class:'input',id:'f-multi',style:'min-height:150px',placeholder:'Uma tarefa por linha, por exemplo:\nLavar a louça\nArrumar a cama\nTirar o lixo 20h',maxlength:'3000'});
@@ -850,12 +875,13 @@ function openTask(t,dctx){
   const saveMulti=()=>{
     const lines=linesOf();
     if(!lines.length){multiTa.focus();toast('Escreva pelo menos uma tarefa.');return;}
+    if(m.repeat==='custom'&&!m.days.length){toast('Escolha ao menos um dia da semana.');return;}
     const base=date.value||state.sel;let last=base;
     act('Adicionar tarefas',()=>lines.forEach(line=>{
       const q=parseQuick(line);if(!q.title)return;
       const d=q.date||base;last=d;
       const c=multiCat.value!=='auto'?multiCat.value:(guessCat(q.title)||'outros');
-      saveTask({id:uid(),title:q.title.charAt(0).toUpperCase()+q.title.slice(1),who:m.who,date:d,time:q.time,cat:c,repeat:q.repeat!=='none'?q.repeat:m.repeat,doneDates:[],by:getMe()||undefined,at:Date.now(),note:'',items:[],itemsDone:{}});
+      saveTask({id:uid(),title:q.title.charAt(0).toUpperCase()+q.title.slice(1),who:m.who,date:d,time:q.time,cat:c,repeat:q.repeat!=='none'?q.repeat:m.repeat,days:(q.repeat!=='none'?q.repeat:m.repeat)==='custom'?(q.repeat==='custom'?q.days:m.days.slice().sort((a,b)=>a-b)):[],doneDates:[],by:getMe()||undefined,at:Date.now(),note:'',items:[],itemsDone:{}});
     }));
     state.sel=base;closeSheet();render();
     toast(lines.length+(lines.length===1?' tarefa adicionada':' tarefas adicionadas')+(m.who?' para '+byName(m.who):' sem responsável definido')+'.',true);
@@ -865,6 +891,8 @@ function openTask(t,dctx){
     addItem();
     const v=title.value.trim();
     if(!v){title.focus();title.style.borderColor='var(--late)';toast('Dê um nome para a tarefa.');return;}
+    if(m.repeat==='custom'&&!m.days.length){toast('Escolha ao menos um dia da semana.');return;}
+    m.days=m.repeat==='custom'?m.days.slice().sort((a,b)=>a-b):[];
     m.title=v;m.date=date.value||state.sel;m.time=time.value;m.cat=cat.value;m.note=note.value.trim();m.items=items;
     if(!edit&&getMe()){m.by=getMe();m.at=Date.now();}
     act(edit?'Editar tarefa':'Adicionar tarefa',()=>saveTask(m));state.sel=m.date;closeSheet();render();toast(edit?'Tarefa atualizada.':'Tarefa adicionada.',true);
@@ -879,6 +907,7 @@ function openTask(t,dctx){
     h('div',{class:'row2'},h('div',{class:'field'},h('label',{for:'f-date'},'Data'),date),timeField),
     catField,mcatField,
     h('div',{class:'field'},h('div',{class:'lab'},'Repetir'),segRep),
+    daysBox,
     itemsField,noteField,
     h('div',{class:'actions'},
       edit?h('div',{class:'grow',style:'display:flex;gap:8px;flex-wrap:wrap'},
