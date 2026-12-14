@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Os dados ficam em familias/{codigo}/... O código funciona como a senha da família.
+    // Exigir código longo impede adivinhar por tentativa. Listar todas as famílias é proibido.
+    match /familias/{codigo}/tasks/{id} {
+      allow read, write: if codigo.size() >= 16 && codigo.size() <= 64;
+    }
+    match /familias/{codigo}/meta/{id} {
+      allow read, write: if codigo.size() >= 16 && codigo.size() <= 64;
+    }
+  }
+}
