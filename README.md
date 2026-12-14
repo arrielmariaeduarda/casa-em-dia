@@ -17,3 +17,7 @@ No primeiro acesso, toque em "Criar código novo". Depois, "Copiar link da famí
 1. Crie o repositório `casa-em-dia` e envie estes arquivos.
 2. Settings > Pages > Source: branch `main`, pasta `/ (root)`.
 3. O endereço será `https://SEU-USUARIO.github.io/casa-em-dia/`.
+
+## Arquivos do app
+`index.html`, `firebase-config.js`, `firestore.rules`, `manifest.webmanifest`, `sw.js`, `icon-192.png`, `icon-512.png`, `apple-touch-icon.png`.
+Todos devem ficar na raiz do repositório. Os últimos cinco permitem instalar o app no celular.
